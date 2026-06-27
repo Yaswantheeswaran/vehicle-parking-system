@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+{% extends "base.html" %}
+{% block title %}ParkEase — Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.hero {
+  background: linear-gradient(135deg, var(--surface) 0%, #151822 100%);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3rem;
+  margin-bottom: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content:'';
+  position:absolute; top:-60px; right:-60px;
+  width: 280px; height: 280px;
+  background: radial-gradient(circle, rgba(245,166,35,.12) 0%, transparent 70%);
+  border-radius: 50%;
+}
+.hero-text h1 {
+  font-family: 'Syne', sans-serif;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 12px;
+}
+.hero-text h1 span { color: var(--accent); }
+.hero-text p { color: var(--muted); font-size: 1rem; max-width: 420px; line-height: 1.6; }
+.hero-actions { display: flex; gap: 12px; margin-top: 1.5rem; flex-wrap: wrap; }
+.hero-visual {
+  font-size: 8rem;
+  opacity: .15;
+  line-height: 1;
+  user-select: none;
+}
+
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2rem;
+  margin-top: 2rem;
+}
+.action-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  text-decoration: none;
+  color: var(--text);
+  transition: all .25s;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.action-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(245,166,35,.1);
+}
+.action-card .ac-icon {
+  width: 46px; height: 46px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+}
+.action-card h3 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; }
+.action-card p  { color: var(--muted); font-size: 0.83rem; line-height: 1.5; }
+.action-card .ac-arrow { margin-top: auto; color: var(--muted); font-size: 0.8rem; }
+.ac-amber .ac-icon { background: rgba(245,166,35,.15); color: var(--accent); }
+.ac-green .ac-icon { background: rgba(34,197,94,.15); color: var(--green); }
+.ac-blue  .ac-icon { background: rgba(59,130,246,.15); color: var(--blue); }
+
+.progress-bar-wrap {
+  background: var(--surface2);
+  border-radius: 20px;
+  height: 10px;
+  overflow: hidden;
+  margin: 8px 0 4px;
+}
+.progress-bar-fill {
+  height: 100%;
+  border-radius: 20px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transition: width 1s ease;
+}
+
+@media(max-width:900px) {
+  .hero { flex-direction: column; padding: 2rem; }
+  .hero-visual { display: none; }
+  .hero-text h1 { font-size: 1.9rem; }
+  .quick-actions { grid-template-columns: 1fr 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-text">
+      <h1>Smart Vehicle<br><span>Parking System</span></h1>
+      <p>Manage parking slots, register vehicles, and track occupancy in real time — all from one place.</p>
+      <div class="hero-actions">
+        <a href="{{ url_for('register') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Register Vehicle</a>
+        <a href="{{ url_for('parking') }}"  class="btn" style="background:var(--surface2);color:var(--text)"><i class="fas fa-table-cells"></i> View Slots</a>
+      </div>
+    </div>
+    <div class="hero-visual">🅿</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid-4">
+    <div class="stat-card s-amber">
+      <div class="stat-icon"><i class="fas fa-square-parking"></i></div>
+      <div class="stat-label">Total Slots</div>
+      <div class="stat-value">{{ total_slots }}</div>
+    </div>
+    <div class="stat-card s-green">
+      <div class="stat-icon"><i class="fas fa-circle-check"></i></div>
+      <div class="stat-label">Available</div>
+      <div class="stat-value" id="stat-available">{{ available }}</div>
+    </div>
+    <div class="stat-card s-red">
+      <div class="stat-icon"><i class="fas fa-car"></i></div>
+      <div class="stat-label">Occupied</div>
+      <div class="stat-value" id="stat-occupied">{{ occupied }}</div>
+    </div>
+    <div class="stat-card s-blue">
+      <div class="stat-icon"><i class="fas fa-users"></i></div>
+      <div class="stat-label">Registered Vehicles</div>
+      <div class="stat-value">{{ total_vehicles }}</div>
+    </div>
+  </div>
+
+  <!-- Occupancy Bar -->
+  <div class="card" style="margin-top:1.5rem;">
+    <div class="card-title"><i class="fas fa-chart-bar"></i> Occupancy Overview</div>
+    <div style="display:flex; justify-content:space-between; font-size:.85rem; color:var(--muted); margin-bottom:6px;">
+      <span>{{ occupied }} occupied</span>
+      <span>{{ available }} free</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" style="width: {{ (occupied/total_slots*100)|round(1) }}%"></div>
+    </div>
+    <div style="font-size:.8rem;color:var(--muted);margin-top:4px;">
+      {{ (occupied/total_slots*100)|round(1) }}% capacity used
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="quick-actions">
+    <a href="{{ url_for('register') }}" class="action-card ac-amber">
+      <div class="ac-icon"><i class="fas fa-car-side"></i></div>
+      <h3>Register Vehicle</h3>
+      <p>Add a new vehicle to the system with owner details and vehicle info.</p>
+      <div class="ac-arrow"><i class="fas fa-arrow-right"></i> Go to Register</div>
+    </a>
+    <a href="{{ url_for('parking') }}" class="action-card ac-green">
+      <div class="ac-icon"><i class="fas fa-map-pin"></i></div>
+      <h3>Manage Parking</h3>
+      <p>Assign or release parking slots, and view live occupancy of all bays.</p>
+      <div class="ac-arrow"><i class="fas fa-arrow-right"></i> View Parking</div>
+    </a>
+    <a href="{{ url_for('history') }}" class="action-card ac-blue">
+      <div class="ac-icon"><i class="fas fa-clock-rotate-left"></i></div>
+      <h3>Parking History</h3>
+      <p>Review past entry/exit records, duration, and fee calculations.</p>
+      <div class="ac-arrow"><i class="fas fa-arrow-right"></i> View History</div>
+    </a>
+  </div>
+
+</div>
+
+<script>
+  // Live stats refresh every 10s
+  setInterval(async () => {
+    const data = await fetch('/api/stats').then(r => r.json());
+    document.getElementById('stat-available').textContent = data.available;
+    document.getElementById('stat-occupied').textContent  = data.occupied;
+  }, 10000);
+</script>
+{% endblock %}

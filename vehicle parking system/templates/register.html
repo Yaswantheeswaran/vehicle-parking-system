@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}ParkEase — Register Vehicle{% endblock %}
+
+{% block extra_css %}
+<style>
+.reg-layout { display: grid; grid-template-columns: 380px 1fr; gap: 1.5rem; align-items: start; }
+
+.vehicle-icon-row {
+  display: flex; gap: 10px; margin-bottom: 1rem; flex-wrap: wrap;
+}
+.vtype-btn {
+  flex: 1; min-width: 80px;
+  padding: 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--muted);
+  cursor: pointer; font-size: 0.8rem; font-weight: 500;
+  text-align: center; transition: all .2s;
+  font-family: 'DM Sans', sans-serif;
+}
+.vtype-btn i { display: block; font-size: 1.4rem; margin-bottom: 5px; }
+.vtype-btn:hover { border-color: var(--accent); color: var(--text); }
+.vtype-btn.selected { border-color: var(--accent); background: rgba(245,166,35,.1); color: var(--accent); }
+
+.vehicle-count {
+  display: flex; gap: 10px; margin-bottom: 1.5rem;
+}
+.vc-item {
+  flex: 1; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px; text-align: center;
+}
+.vc-item .vc-num { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 800; }
+.vc-item .vc-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+
+.search-bar {
+  display: flex; gap: 10px; margin-bottom: 1rem;
+}
+.search-bar input { flex: 1; }
+
+@media(max-width:960px) {
+  .reg-layout { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1><i class="fas fa-car" style="color:var(--accent);font-size:1.5rem;margin-right:10px;"></i>Vehicle Registration</h1>
+    <p>Register vehicles to the system and manage all registered vehicles.</p>
+  </div>
+
+  <div class="reg-layout">
+
+    <!-- Form -->
+    <div class="card">
+      <div class="card-title"><i class="fas fa-plus-circle"></i> Add New Vehicle</div>
+
+      <form method="POST" action="{{ url_for('register') }}">
+        <div class="form-group">
+          <label>Vehicle Type</label>
+          <div class="vehicle-icon-row">
+            <button type="button" class="vtype-btn" onclick="selectType('Car')">
+              <i class="fas fa-car"></i>Car
+            </button>
+            <button type="button" class="vtype-btn" onclick="selectType('Motorcycle')">
+              <i class="fas fa-motorcycle"></i>Moto
+            </button>
+            <button type="button" class="vtype-btn" onclick="selectType('Truck')">
+              <i class="fas fa-truck"></i>Truck
+            </button>
+            <button type="button" class="vtype-btn" onclick="selectType('Bus')">
+              <i class="fas fa-bus"></i>Bus
+            </button>
+          </div>
+          <input type="hidden" name="vehicle_type" id="vehicle_type" required>
+          <small style="color:var(--muted);font-size:.78rem;">Click to select a type</small>
+        </div>
+
+        <div class="form-group">
+          <label>Owner Name</label>
+          <input type="text" name="owner_name" placeholder="e.g. Ravi Kumar" required>
+        </div>
+
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input type="tel" name="phone" placeholder="e.g. 9876543210" required>
+        </div>
+
+        <div class="form-group">
+          <label>Vehicle Number</label>
+          <input type="text" name="vehicle_number" placeholder="e.g. TN01AB1234"
+                 style="text-transform:uppercase;" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:.5rem;">
+          <i class="fas fa-plus"></i> Register Vehicle
+        </button>
+      </form>
+    </div>
+
+    <!-- Table -->
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between;">
+        <span><i class="fas fa-list"></i> Registered Vehicles</span>
+        <span class="badge badge-amber">{{ vehicles|length }} total</span>
+      </div>
+
+      <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Search by name or vehicle number…" oninput="filterTable()">
+      </div>
+
+      {% if vehicles %}
+      <div class="table-wrap">
+        <table id="vehicleTable">
+          <thead>
+            <tr>
+              <th>#</th><th>Vehicle No.</th><th>Owner</th><th>Phone</th><th>Type</th><th>Registered</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in vehicles %}
+            <tr>
+              <td style="color:var(--muted)">{{ loop.index }}</td>
+              <td><strong>{{ v.vehicle_number }}</strong></td>
+              <td>{{ v.owner_name }}</td>
+              <td>{{ v.phone }}</td>
+              <td>
+                {% set icons = {'Car':'fa-car','Motorcycle':'fa-motorcycle','Truck':'fa-truck','Bus':'fa-bus'} %}
+                <span class="badge badge-blue">
+                  <i class="fas {{ icons.get(v.vehicle_type,'fa-car') }}"></i>
+                  {{ v.vehicle_type }}
+                </span>
+              </td>
+              <td style="color:var(--muted);font-size:.82rem;">{{ v.registered_at[:10] }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('delete_vehicle', vid=v.id) }}"
+                      onsubmit="return confirm('Delete vehicle {{ v.vehicle_number }}?')">
+                  <button class="btn btn-danger btn-sm" type="submit">
+                    <i class="fas fa-trash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div style="text-align:center;padding:3rem;color:var(--muted);">
+          <i class="fas fa-car-side" style="font-size:3rem;opacity:.3;display:block;margin-bottom:1rem;"></i>
+          No vehicles registered yet.
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+
+<script>
+function selectType(type) {
+  document.getElementById('vehicle_type').value = type;
+  document.querySelectorAll('.vtype-btn').forEach(b => b.classList.remove('selected'));
+  event.target.closest('.vtype-btn').classList.add('selected');
+}
+
+function filterTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  document.querySelectorAll('#vehicleTable tbody tr').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+{% extends "base.html" %}
+{% block title %}ParkEase — Parking Slots{% endblock %}
+
+{% block extra_css %}
+<style>
+.parking-layout { display: grid; grid-template-columns: 1fr 320px; gap: 1.5rem; align-items: start; }
+
+.slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 12px;
+}
+.slot {
+  border-radius: 12px;
+  padding: 14px 10px;
+  text-align: center;
+  border: 2px solid transparent;
+  cursor: default;
+  transition: all .2s;
+}
+.slot-free {
+  background: rgba(34,197,94,.07);
+  border-color: rgba(34,197,94,.25);
+}
+.slot-free:hover { border-color: var(--green); transform: translateY(-2px); }
+.slot-occ {
+  background: rgba(239,68,68,.07);
+  border-color: rgba(239,68,68,.25);
+}
+.slot-num {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 1.1rem;
+  margin-bottom: 4px;
+}
+.slot-free .slot-num { color: var(--green); }
+.slot-occ  .slot-num { color: var(--red); }
+.slot-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+.slot-veh   { font-size: 0.72rem; color: var(--text); margin-top: 4px; font-weight: 500; }
+
+.slot-icon { font-size: 1.4rem; margin-bottom: 5px; }
+.slot-free .slot-icon { color: rgba(34,197,94,.4); }
+.slot-occ  .slot-icon { color: rgba(239,68,68,.6); }
+
+/* sidebar */
+.assign-card .form-group { margin-bottom: .9rem; }
+.legend { display: flex; gap: 16px; margin-bottom: 1.5rem; flex-wrap:wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--muted); }
+.leg-dot { width: 12px; height: 12px; border-radius: 4px; }
+.leg-free { background: var(--green); }
+.leg-occ  { background: var(--red); }
+
+/* modal */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.7);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; animation: fadeIn .2s ease; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.8rem;
+  width: 90%; max-width: 380px;
+}
+.modal h3 { font-family:'Syne',sans-serif; font-weight:700; margin-bottom:1rem; }
+.modal-actions { display:flex; gap:10px; margin-top:1.2rem; }
+
+@media(max-width:960px) {
+  .parking-layout { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1><i class="fas fa-table-cells" style="color:var(--accent);font-size:1.5rem;margin-right:10px;"></i>Parking Slots</h1>
+    <p>Live view of all parking bays. Assign or release slots instantly.</p>
+  </div>
+
+  <div class="parking-layout">
+
+    <!-- Slots Grid -->
+    <div>
+      <div class="legend">
+        <div class="legend-item"><div class="leg-dot leg-free"></div> Available</div>
+        <div class="legend-item"><div class="leg-dot leg-occ"></div>  Occupied</div>
+      </div>
+
+      <div class="slots-grid">
+        {% for slot in slots %}
+        <div class="slot {{ 'slot-occ' if slot.is_occupied else 'slot-free' }}"
+             {% if slot.is_occupied %}onclick="openRelease({{ slot.id }}, '{{ slot.vehicle_number }}', '{{ slot.owner_name }}', {{ slot.slot_number }})"
+             style="cursor:pointer"{% endif %}>
+          <div class="slot-icon">
+            <i class="fas {{ 'fa-car' if slot.is_occupied else 'fa-square-parking' }}"></i>
+          </div>
+          <div class="slot-num">{{ '%02d'|format(slot.slot_number) }}</div>
+          {% if slot.is_occupied %}
+            <div class="slot-veh">{{ slot.vehicle_number }}</div>
+            <div class="slot-label" style="color:var(--red);">Occupied</div>
+          {% else %}
+            <div class="slot-label">Free</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div style="display:flex;flex-direction:column;gap:1.2rem;">
+
+      <!-- Stats -->
+      {% set occ = slots|selectattr('is_occupied','equalto',1)|list|length %}
+      {% set free = slots|length - occ %}
+      <div class="card">
+        <div class="card-title"><i class="fas fa-chart-pie"></i> Slot Summary</div>
+        <div style="display:flex;gap:10px;">
+          <div style="flex:1;text-align:center;padding:12px;background:rgba(34,197,94,.07);border-radius:10px;">
+            <div style="font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:800;color:var(--green);">{{ free }}</div>
+            <div style="font-size:.75rem;color:var(--muted);">Free</div>
+          </div>
+          <div style="flex:1;text-align:center;padding:12px;background:rgba(239,68,68,.07);border-radius:10px;">
+            <div style="font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:800;color:var(--red);">{{ occ }}</div>
+            <div style="font-size:.75rem;color:var(--muted);">Occupied</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Assign -->
+      <div class="card assign-card">
+        <div class="card-title"><i class="fas fa-map-pin"></i> Assign Slot</div>
+        <form method="POST" action="{{ url_for('assign_slot') }}">
+          <div class="form-group">
+            <label>Vehicle Number</label>
+            <input type="text" name="vehicle_number" placeholder="e.g. TN01AB1234"
+                   style="text-transform:uppercase;" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">
+            <i class="fas fa-plus"></i> Assign Slot
+          </button>
+        </form>
+        <p style="font-size:.78rem;color:var(--muted);margin-top:.8rem;">
+          <i class="fas fa-info-circle"></i> Vehicle must be registered first.
+        </p>
+      </div>
+
+      <!-- Occupied list -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-car"></i> Currently Parked</div>
+        {% set parked = slots|selectattr('is_occupied','equalto',1)|list %}
+        {% if parked %}
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
+            {% for s in parked %}
+            <div style="background:var(--surface2);border-radius:9px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-weight:600;font-size:.88rem;">{{ s.vehicle_number }}</div>
+                <div style="color:var(--muted);font-size:.76rem;">Slot {{ s.slot_number }} · {{ s.owner_name }}</div>
+              </div>
+              <button class="btn btn-danger btn-sm"
+                onclick="openRelease({{ s.id }}, '{{ s.vehicle_number }}', '{{ s.owner_name }}', {{ s.slot_number }})">
+                <i class="fas fa-sign-out-alt"></i>
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="text-align:center;color:var(--muted);padding:1.5rem;font-size:.85rem;">
+            <i class="fas fa-check-circle" style="font-size:2rem;display:block;margin-bottom:8px;color:var(--green);opacity:.5;"></i>
+            All slots are currently free.
+          </div>
+        {% endif %}
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Release Modal -->
+<div class="modal-overlay" id="releaseModal">
+  <div class="modal">
+    <h3><i class="fas fa-sign-out-alt" style="color:var(--accent);margin-right:8px;"></i>Release Slot</h3>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:.5rem;">
+      Release slot <strong id="modal-slot" style="color:var(--text)"></strong> for vehicle
+      <strong id="modal-veh" style="color:var(--accent)"></strong>?
+    </p>
+    <p style="font-size:.82rem;color:var(--muted);">Fee is calculated at ₹20/hour (min 30 min).</p>
+    <div class="modal-actions">
+      <form method="POST" id="releaseForm">
+        <button type="submit" class="btn btn-danger"><i class="fas fa-check"></i> Confirm Release</button>
+      </form>
+      <button class="btn" style="background:var(--surface2);" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function openRelease(slotId, veh, owner, slotNum) {
+  document.getElementById('modal-slot').textContent = '#' + slotNum;
+  document.getElementById('modal-veh').textContent  = veh;
+  document.getElementById('releaseForm').action = '/release_slot/' + slotId;
+  document.getElementById('releaseModal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('releaseModal').classList.remove('open');
+}
+document.getElementById('releaseModal').addEventListener('click', e => {
+  if(e.target === e.currentTarget) closeModal();
+});
+</script>
+{% endblock %}

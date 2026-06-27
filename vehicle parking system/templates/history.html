@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+{% extends "base.html" %}
+{% block title %}ParkEase — History{% endblock %}
+
+{% block extra_css %}
+<style>
+.status-dot { width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px; }
+.dot-active { background:var(--green); box-shadow:0 0 6px var(--green); }
+.dot-done   { background:var(--muted); }
+.fee { font-family:'Syne',sans-serif; font-weight:700; color:var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1><i class="fas fa-clock-rotate-left" style="color:var(--accent);font-size:1.5rem;margin-right:10px;"></i>Parking History</h1>
+    <p>View all past and current parking sessions, durations, and fees collected.</p>
+  </div>
+
+  <!-- Summary -->
+  {% set total_fee = records|selectattr('fee')|map(attribute='fee')|sum %}
+  {% set active    = records|selectattr('exit_time', 'none')|list|length %}
+  <div class="grid-3" style="margin-bottom:1.5rem;">
+    <div class="stat-card s-blue">
+      <div class="stat-icon"><i class="fas fa-list"></i></div>
+      <div class="stat-label">Total Sessions</div>
+      <div class="stat-value">{{ records|length }}</div>
+    </div>
+    <div class="stat-card s-green">
+      <div class="stat-icon"><i class="fas fa-circle-dot"></i></div>
+      <div class="stat-label">Active Now</div>
+      <div class="stat-value">{{ active }}</div>
+    </div>
+    <div class="stat-card s-amber">
+      <div class="stat-icon"><i class="fas fa-indian-rupee-sign"></i></div>
+      <div class="stat-label">Total Revenue</div>
+      <div class="stat-value">₹{{ '%.2f'|format(total_fee) }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><i class="fas fa-table"></i> Session Records</div>
+
+    {% if records %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Vehicle No.</th>
+            <th>Owner</th>
+            <th>Type</th>
+            <th>Slot</th>
+            <th>Entry</th>
+            <th>Exit</th>
+            <th>Duration</th>
+            <th>Fee</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in records %}
+          {% set is_active = r.exit_time is none %}
+          <tr>
+            <td style="color:var(--muted)">{{ loop.index }}</td>
+            <td><strong>{{ r.vehicle_number }}</strong></td>
+            <td>{{ r.owner_name }}</td>
+            <td>
+              {% set icons = {'Car':'fa-car','Motorcycle':'fa-motorcycle','Truck':'fa-truck','Bus':'fa-bus'} %}
+              <i class="fas {{ icons.get(r.vehicle_type,'fa-car') }}" style="color:var(--muted)"></i>
+              {{ r.vehicle_type }}
+            </td>
+            <td><span class="badge badge-blue">Slot {{ r.slot_number }}</span></td>
+            <td style="font-size:.82rem;color:var(--muted);">{{ r.entry_time }}</td>
+            <td style="font-size:.82rem;color:var(--muted);">
+              {{ r.exit_time if r.exit_time else '—' }}
+            </td>
+            <td style="font-size:.82rem;">
+              {% if r.duration_minutes is defined and r.duration_minutes %}
+                {% set h = (r.duration_minutes // 60)|int %}
+                {% set m = (r.duration_minutes % 60)|int %}
+                {% if h > 0 %}{{ h }}h {{ m }}m{% else %}{{ m }}m{% endif %}
+              {% elif not is_active and r.fee %}
+                {# Back-calculate from fee: fee = max(0.5, hours) * 20 #}
+                {% set hrs = (r.fee / 20) %}
+                {% set h = hrs|int %}
+                {% set m = ((hrs - h) * 60)|int %}
+                {% if h > 0 %}{{ h }}h {{ m }}m{% else %}{{ m }}m{% endif %}
+              {% elif is_active %}
+                <span style="color:var(--green);font-size:.78rem;">Active</span>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>
+              {% if r.fee %}
+                <span class="fee">₹{{ '%.2f'|format(r.fee) }}</span>
+              {% else %}
+                <span style="color:var(--muted)">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if is_active %}
+                <span class="badge badge-green"><span class="status-dot dot-active"></span>Active</span>
+              {% else %}
+                <span class="badge" style="background:var(--surface2);color:var(--muted);">
+                  <span class="status-dot dot-done"></span>Done
+                </span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div style="text-align:center;padding:3rem;color:var(--muted);">
+        <i class="fas fa-clock" style="font-size:3rem;opacity:.3;display:block;margin-bottom:1rem;"></i>
+        No parking history yet.
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
